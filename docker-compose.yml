@@ -1,0 +1,88 @@
+services:
+  cassandra-node1:
+    image: cassandra:4.1
+    container_name: cassandra-node1
+    environment:
+      - CASSANDRA_CLUSTER_NAME=MonCluster
+      - CASSANDRA_DC=datacenter1
+      - CASSANDRA_RACK=rack1
+      - CASSANDRA_SEEDS=cassandra-node1
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_data1:/var/lib/cassandra
+    networks:
+      - cassandra-net
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+  cassandra-node2:
+    image: cassandra:4.1
+    container_name: cassandra-node2
+    environment:
+      - CASSANDRA_CLUSTER_NAME=MonCluster
+      - CASSANDRA_DC=datacenter1
+      - CASSANDRA_RACK=rack1
+      - CASSANDRA_SEEDS=cassandra-node1
+    depends_on:
+      cassandra-node1:
+        condition: service_healthy
+    volumes:
+      - cassandra_data2:/var/lib/cassandra
+    networks:
+      - cassandra-net
+    healthcheck:                                      # ← ajouté
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+  cassandra-node3:
+    image: cassandra:4.1
+    container_name: cassandra-node3
+    environment:
+      - CASSANDRA_CLUSTER_NAME=MonCluster
+      - CASSANDRA_DC=datacenter1
+      - CASSANDRA_RACK=rack1
+      - CASSANDRA_SEEDS=cassandra-node1
+    depends_on:
+      cassandra-node2:
+        condition: service_healthy
+    volumes:
+      - cassandra_data3:/var/lib/cassandra
+    networks:
+      - cassandra-net
+    healthcheck:                                      # ← ajouté
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+  # --- Stockage objet (Data Lake, équivalent S3) ---
+  minio:
+    image: minio/minio:latest
+    container_name: minio-ge
+    ports:
+      - "9000:9000"     # API S3
+      - "9001:9001"     # Console web
+    environment:
+      - MINIO_ROOT_USER=admin
+      - MINIO_ROOT_PASSWORD=admin12345
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - cassandra-net
+
+volumes:
+  cassandra_data1:
+  cassandra_data2:
+  cassandra_data3:
+  minio_data:
+
+networks:
+  cassandra-net:
+    driver: bridge
